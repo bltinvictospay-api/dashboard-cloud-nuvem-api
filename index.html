@@ -1,0 +1,2027 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Bloqueio de zoom na Tela 1 e dispositivos móveis para manter o design organizado -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NuvemAPI — Cloud Enterprise Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  
+  <!-- Firebase App SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-focus: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-subtle: #eef2ff;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --radius: 10px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.04), 0 2px 4px -2px rgba(0, 0, 0, 0.04);
+    }
+
+    /* Tema Escuro (Modo Noite / Lua) */
+    [data-theme="dark"] {
+      --bg: #090d16;
+      --surface: #111827;
+      --surface-subtle: #1f2937;
+      --border: #374151;
+      --border-focus: #4b5563;
+      --text: #f9fafb;
+      --text-muted: #9ca3af;
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-subtle: rgba(99, 102, 241, 0.15);
+      --danger-bg: rgba(239, 68, 68, 0.15);
+      --danger-border: rgba(239, 68, 68, 0.3);
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.4);
+      --shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Tela 1: Splash Screen VIP (15 Segundos limpa e anti-zoom) */
+    #splashScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--surface);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+      touch-action: none;
+    }
+
+    #splashScreen.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .splash-content {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 18px;
+      animation: entryAnim 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    .splash-logo-box {
+      width: 64px;
+      height: 64px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 16px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 10px 25px rgba(79, 70, 229, 0.3);
+    }
+
+    .splash-brand-name {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+      color: var(--text);
+    }
+
+    .splash-progress-bar {
+      width: 200px;
+      height: 6px;
+      background-color: var(--surface-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      margin-top: 8px;
+    }
+
+    .splash-progress-fill {
+      width: 0%;
+      height: 100%;
+      background-color: var(--primary);
+      border-radius: 999px;
+    }
+
+    @keyframes entryAnim {
+      from {
+        opacity: 0;
+        transform: translateY(20px) scale(0.95);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    /* Topbar Profissional */
+    header {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 16px 32px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 14px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.3s ease, border-color 0.3s ease;
+    }
+
+    .brand-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      justify-content: space-between;
+    }
+
+    .brand-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.5px;
+    }
+
+    .brand-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--primary);
+      color: #fff;
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .theme-toggle-btn, .menu-toggle-btn {
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .theme-toggle-btn:hover, .menu-toggle-btn:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .search-box {
+      width: 100%;
+      max-width: 480px;
+      position: relative;
+    }
+
+    .search-box svg {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 16px;
+      height: 16px;
+      color: var(--text-muted);
+      pointer-events: none;
+    }
+
+    .search-box input {
+      width: 100%;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 14px 9px 40px;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .search-box input:focus {
+      background-color: var(--surface);
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12);
+    }
+
+    #errorBanner {
+      display: none;
+      background-color: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger);
+      padding: 14px 20px;
+      border-radius: var(--radius);
+      margin-bottom: 24px;
+      font-weight: 600;
+      font-size: 0.875rem;
+      align-items: center;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .layout {
+      display: flex;
+      flex: 1;
+      position: relative;
+    }
+
+    main {
+      flex: 1;
+      padding: 36px;
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    /* Overlay escuro para quando a gaveta direita estiver aberta */
+    .sidebar-overlay {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      z-index: 45;
+      backdrop-filter: blur(2px);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+    }
+
+    .sidebar-overlay.active {
+      display: block;
+      opacity: 1;
+    }
+
+    /* Menu Lateral Direito (Gaveta Retrátil Perfeita) */
+    aside.right-sidebar {
+      width: 260px;
+      background-color: var(--surface);
+      border-left: 1px solid var(--border);
+      padding: 28px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: fixed;
+      right: 0;
+      top: 0;
+      height: 100vh;
+      z-index: 50;
+      box-shadow: -10px 0 25px rgba(0, 0, 0, 0.15);
+      transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1), background-color 0.3s ease, border-color 0.3s ease;
+      transform: translateX(0);
+    }
+
+    aside.right-sidebar.closed {
+      transform: translateX(100%);
+    }
+
+    .sidebar-header-mobile {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 12px 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+
+    .sidebar-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-size: 1.4rem;
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: var(--radius);
+    }
+    .sidebar-close-btn:hover {
+      background-color: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .sidebar-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-muted);
+      font-weight: 700;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      background: transparent;
+      border: none;
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .nav-btn svg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+    }
+
+    .nav-btn:hover {
+      background-color: var(--surface-subtle);
+      color: var(--text);
+    }
+
+    .nav-btn.active {
+      background-color: var(--primary-subtle);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .section { display: none; }
+    .section.active { display: block; animation: fadeIn 0.25s ease; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .page-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .subtitle {
+      color: var(--text-muted);
+      font-size: 0.875rem;
+      margin-top: 4px;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 18px;
+      margin-bottom: 24px;
+    }
+
+    .card {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.15s, box-shadow 0.15s, background-color 0.3s ease;
+    }
+
+    .card:hover {
+      border-color: var(--border-focus);
+      box-shadow: var(--shadow);
+    }
+
+    .card-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .card-value {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: -0.5px;
+    }
+
+    .usage-box {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      margin-bottom: 28px;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.3s ease;
+    }
+
+    .usage-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      font-size: 0.875rem;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background-color: var(--surface-subtle);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .progress-fill {
+      height: 100%;
+      background-color: var(--primary);
+      border-radius: 999px;
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .table-container {
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+      transition: background-color 0.3s ease;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.875rem;
+    }
+
+    th {
+      background-color: var(--bg);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background-color: var(--surface-subtle);
+    }
+
+    .service-name {
+      font-weight: 600;
+      color: var(--text);
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .service-endpoint {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    .dot-ok { background-color: var(--success); }
+    .dot-warn { background-color: var(--warning); }
+    .dot-danger { background-color: var(--danger); }
+
+    .btn-primary {
+      background-color: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+      justify-content: center;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+      box-shadow: 0 2px 4px rgba(79, 70, 229, 0.2);
+    }
+
+    .auth-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .btn-social {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 11px 16px;
+      border-radius: var(--radius);
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      transition: all 0.15s ease;
+      width: 100%;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-social:hover {
+      background-color: var(--surface-subtle);
+      border-color: var(--border-focus);
+    }
+
+    .btn-outline {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-outline:hover {
+      background-color: var(--surface-subtle);
+      border-color: var(--border-focus);
+    }
+
+    .btn-danger-outline {
+      background-color: var(--surface);
+      color: var(--danger);
+      border: 1px solid var(--danger-border);
+      padding: 7px 14px;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-danger-outline:hover {
+      background-color: var(--danger-bg);
+    }
+
+    .empty-row td {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-muted);
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--surface-subtle);
+      padding: 3px 6px;
+      border-radius: 4px;
+      font-size: 0.82rem;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .doc-endpoint-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      overflow: hidden;
+    }
+
+    .doc-endpoint-header {
+      padding: 14px 18px;
+      background: var(--surface-subtle);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .method-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .method-get { background: rgba(16, 185, 129, 0.15); color: var(--success); }
+    .method-post { background: rgba(79, 70, 229, 0.15); color: var(--primary); }
+    .method-info { background: rgba(245, 158, 11, 0.15); color: var(--warning); }
+
+    .doc-endpoint-body {
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .code-tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .code-tab {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 4px 10px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .code-tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .code-snippet-box {
+      background: #0f172a;
+      color: #38bdf8;
+      padding: 12px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      border: 1px solid #334155;
+      line-height: 1.4;
+    }
+
+    .architecture-box {
+      background-color: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+
+    #mineChatContainer {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+    }
+
+    #mineToggleBtn {
+      background-color: var(--primary);
+      color: #fff;
+      border: none;
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 4px 12px rgba(79, 70, 229, 0.35);
+      transition: transform 0.2s ease, background-color 0.15s;
+    }
+
+    #mineToggleBtn:hover {
+      background-color: var(--primary-hover);
+      transform: scale(1.05);
+    }
+
+    #mineChatWindow {
+      display: none;
+      position: absolute;
+      bottom: 64px;
+      right: 0;
+      width: 340px;
+      height: 480px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+      flex-direction: column;
+      overflow: hidden;
+      animation: chatIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes chatIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .mine-header {
+      background-color: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .mine-title {
+      font-size: 0.9rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mine-status-dot {
+      width: 8px;
+      height: 8px;
+      background-color: var(--success);
+      border-radius: 50%;
+    }
+
+    .mine-close-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 1.1rem;
+    }
+
+    .mine-messages {
+      flex: 1;
+      padding: 14px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background-color: var(--bg);
+      font-size: 0.85rem;
+    }
+
+    .mine-msg {
+      max-width: 80%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      line-height: 1.4;
+    }
+
+    .mine-msg.bot {
+      background-color: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+      border-bottom-left-radius: 2px;
+    }
+
+    .mine-msg.user {
+      background-color: var(--primary);
+      color: #fff;
+      align-self: flex-end;
+      border-bottom-right-radius: 2px;
+    }
+
+    .mine-typing {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 12px 16px;
+      background-color: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      align-self: flex-start;
+      border-bottom-left-radius: 2px;
+    }
+
+    .mine-typing span {
+      width: 6px;
+      height: 6px;
+      background-color: var(--text-muted);
+      border-radius: 50%;
+      animation: blink 1.4s infinite ease-in-out both;
+    }
+
+    .mine-typing span:nth-child(2) { animation-delay: 0.2s; }
+    .mine-typing span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes blink {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1.0); }
+    }
+
+    .mine-quick-replies {
+      padding: 8px 14px;
+      background-color: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      white-space: nowrap;
+    }
+
+    .mine-quick-replies::-webkit-scrollbar { display: none; }
+
+    .quick-chip {
+      background-color: var(--primary-subtle);
+      color: var(--primary);
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .quick-chip:hover {
+      background-color: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .mine-input-area {
+      padding: 10px;
+      background-color: var(--surface);
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+    }
+
+    .mine-input-area input {
+      flex: 1;
+      background-color: var(--bg);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: var(--radius);
+      font-size: 0.85rem;
+      outline: none;
+      color: var(--text);
+    }
+
+    .mine-input-area input:focus {
+      border-color: var(--primary);
+      background-color: var(--surface);
+    }
+
+    .mine-send-btn {
+      background-color: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 0 14px;
+      border-radius: var(--radius);
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+      transition: background 0.15s;
+    }
+
+    .mine-send-btn:hover { background-color: var(--primary-hover); }
+
+    @media (max-width: 860px) {
+      main { padding: 24px; }
+      header { padding: 16px 20px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Tela 1: Splash Screen VIP (15 Segundos limpa e anti-zoom) -->
+  <div id="splashScreen">
+    <div class="splash-content">
+      <div class="splash-logo-box">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+        </svg>
+      </div>
+      <div class="splash-brand-name">NuvemAPI</div>
+      <div class="splash-progress-bar">
+        <div id="splashProgressFill" class="splash-progress-fill" style="width: 0%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topbar Profissional -->
+  <header>
+    <div class="brand-group">
+      <div class="brand-left">
+        <div class="brand">
+          <div class="brand-icon">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/>
+            </svg>
+          </div>
+          NuvemAPI
+        </div>
+      </div>
+      
+      <div class="header-right">
+        <!-- Botão Sol / Lua -->
+        <button id="themeToggleBtn" class="theme-toggle-btn" aria-label="Toggle Theme" title="Toggle Light/Dark Theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+          </svg>
+        </button>
+
+        <!-- Botão Abrir/Fechar Gaveta (Menu Direito) posicionado à direita -->
+        <button id="sidebarToggleBtn" class="menu-toggle-btn" aria-label="Toggle Sidebar Menu" title="Open/Close Menu Drawer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="search-box">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+      </svg>
+      <input type="text" id="apiSearch" placeholder="Search API name in dashboard..." aria-label="Search API" />
+    </div>
+  </header>
+
+  <!-- Overlay para fechar ao clicar fora da gaveta -->
+  <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+  <div class="layout">
+    <main>
+      <!-- Seção: Uso API -->
+      <section id="sec-uso" class="section active">
+        <div id="errorBanner">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+          <span>Error: Invalid API key or expired credits!</span>
+        </div>
+
+        <div class="page-header">
+          <div>
+            <h1>Services & Monitoring</h1>
+            <p class="subtitle">Track request metrics, endpoint status, and quotas.</p>
+          </div>
+          <button class="btn-primary" onclick="alert('New API key generated successfully!')">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>New API</span>
+          </button>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card">
+            <div class="card-label">Requests Used</div>
+            <div class="card-value mono" id="totalUsed">64,200</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Plan Limit</div>
+            <div class="card-value mono">100,000</div>
+          </div>
+          <div class="card">
+            <div class="card-label">Premium API Balance</div>
+            <div class="card-value mono" style="color: var(--success);">$148.50</div>
+          </div>
+        </div>
+
+        <div class="usage-box">
+          <div class="usage-header">
+            <span style="font-weight: 600;">Consolidated Monthly Usage</span>
+            <span id="usagePercentText" class="mono" style="color: var(--primary); font-weight: 600;">64.2%</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="mainProgress" style="width: 64.2%;"></div>
+          </div>
+        </div>
+
+        <div class="table-container">
+          <table>
+            <thead>
+              <tr>
+                <th>Service / Endpoint</th>
+                <th>Status</th>
+                <th>Current Usage</th>
+                <th style="text-align: right;">Action</th>
+              </tr>
+            </thead>
+            <tbody id="apiTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Seção: Conexão Bots -->
+      <section id="sec-conexao-bots" class="section">
+        <div class="page-header">
+          <div>
+            <h1>Conexão Bots 24h</h1>
+            <p class="subtitle" id="botWelcomeSubtitle">Conecte sua conta Google Firebase para ativar e monitorar seus bots (Discord & Telegram).</p>
+          </div>
+        </div>
+
+        <!-- Alerta de Login Obrigatório -->
+        <div id="botAuthRequiredCard" class="card" style="max-width: 640px; display: flex; flex-direction: column; gap: 16px;">
+          <div style="background-color: var(--primary-subtle); padding: 16px; border-radius: var(--radius); border: 1px solid var(--border); color: var(--text);">
+            <strong style="display: block; margin-bottom: 4px; font-size: 0.95rem;">Autenticação Firebase Necessária</strong>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Para garantir acesso individual e seguro aos seus tokens de bot, entre com sua conta Google.</p>
+          </div>
+          <div class="auth-buttons">
+            <button class="btn-social" id="botGoogleLoginBtn">
+              <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.13 0-5.78-2.11-6.73-4.96H1.18v3.15C3.15 21.32 7.23 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.24c-.25-.72-.38-1.49-.38-2.24s.13-1.52.38-2.24V6.61H1.18C.43 8.12 0 9.99 0 12s.43 3.88 1.18 5.39l4.09-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.23 0 3.15 2.68 1.18 6.61l4.09 3.15c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+              <span>Entrar com Google (Firebase Auth)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Painel de Gerenciamento de Bots (Exibido após Login) -->
+        <div id="botDashboardPanel" style="display: none; flex-direction: column; gap: 24px;">
+          
+          <!-- Banner de boas-vindas personalizado -->
+          <div class="card" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              <img id="botUserAvatar" src="" alt="Avatar" style="width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);" />
+              <div>
+                <strong id="botUserName" style="display: block; font-size: 0.95rem;">Cliente</strong>
+                <span id="botUserEmail" style="font-size: 0.8rem; color: var(--success);">● Conectado via Firebase Auth</span>
+              </div>
+            </div>
+            <button class="btn-outline" id="botLogoutBtn" style="color: var(--danger); border-color: rgba(239, 68, 68, 0.3);">Sair / Trocar Conta</button>
+          </div>
+
+          <!-- Adicionar Novo Serviço de Bot -->
+          <div class="card" style="max-width: 720px; display: flex; flex-direction: column; gap: 16px;">
+            <div class="card-label">Adicionar Novo Serviço de Bot</div>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Selecione a plataforma e informe o token fornecido para manter seu bot em execução 24h no servidor.</p>
+            
+            <div style="display: flex; gap: 12px; flex-wrap: wrap;">
+              <select id="newBotPlatform" style="padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 0.875rem; outline: none;">
+                <option value="Discord">Discord Bot</option>
+                <option value="Telegram">Telegram Bot</option>
+              </select>
+              <input id="newBotName" type="text" placeholder="Nome do Bot (ex: MeuBotLegal)" style="flex: 1; min-width: 180px; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 0.875rem; outline: none;" />
+            </div>
+
+            <div>
+              <input id="newBotToken" type="password" placeholder="Cole o token do seu bot aqui (ex: MTEx...)" style="width: 100%; padding: 10px 14px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 0.875rem; outline: none;" />
+            </div>
+
+            <button class="btn-primary" id="addBotServiceBtn" style="width: fit-content;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Adicionar e Conectar Serviço</span>
+            </button>
+          </div>
+
+          <!-- Monitoramento em Tempo Real dos Bots Conectados -->
+          <div>
+            <div class="page-header" style="margin-bottom: 14px;">
+              <div>
+                <h2>Seus Bots Conectados (Monitoramento 24h)</h2>
+                <p class="subtitle">Análise de dados ao vivo, status de conexão e latência do servidor.</p>
+              </div>
+            </div>
+
+            <div class="table-container">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Plataforma / Bot</th>
+                    <th>Status Servidor</th>
+                    <th>Uptime / Memória</th>
+                    <th>Token Parcial</th>
+                    <th style="text-align: right;">Ações (Conectar / Desconectar / Deletar)</th>
+                  </tr>
+                </thead>
+                <tbody id="botTableBody">
+                  <!-- Preenchido via JavaScript -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Seção: Perfil & Hospedagem -->
+      <section id="sec-perfil" class="section">
+        <div class="page-header">
+          <div>
+            <h1>Profile & Site Hosting</h1>
+            <p class="subtitle">Manage your corporate credentials and view your deployment status.</p>
+          </div>
+        </div>
+
+        <div class="card" style="max-width: 640px;" id="profileCard">
+          <div id="loggedOutView" style="display: flex; flex-direction: column; gap: 16px;">
+            <div style="background-color: var(--surface-subtle); padding: 16px; border-radius: var(--radius); border: 1px solid var(--border);">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted);">Static Site Deploy (Vercel)</span>
+                <span class="status-pill"><span class="dot dot-ok"></span> Live</span>
+              </div>
+              <div style="margin-bottom: 6px;"><span class="card-label">Service Name</span><strong class="mono" style="font-size: 0.95rem; color: var(--text-muted);">blt-invictos-freefire</strong></div>
+              <div><span class="card-label">Live Site URL</span><a href="https://blt-invictos-freefire.onrender.com" target="_blank" class="mono" style="font-size: 0.85rem; color: var(--text-muted); text-decoration: none; word-break: break-all; display: block;">https://blt-invictos-freefire.onrender.com ↗</a></div>
+            </div>
+
+            <p style="color: var(--text-muted); font-size: 0.85rem; margin-top: 4px;">Authenticate with your Firebase account to unlock full key management and secure data.</p>
+            
+            <div class="auth-buttons">
+              <button class="btn-social" id="googleLoginBtn">
+                <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.13 0-5.78-2.11-6.73-4.96H1.18v3.15C3.15 21.32 7.23 24 12 24z"/><path fill="#FBBC05" d="M5.27 14.24c-.25-.72-.38-1.49-.38-2.24s.13-1.52.38-2.24V6.61H1.18C.43 8.12 0 9.99 0 12s.43 3.88 1.18 5.39l4.09-3.15z"/><path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.23 0 3.15 2.68 1.18 6.61l4.09 3.15c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>
+                <span>Continue with Google (Firebase)</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="loggedInView" style="display: none; flex-direction: column; gap: 16px;">
+            <div style="display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 14px;">
+              <img id="userAvatar" src="" alt="Avatar" style="width: 48px; height: 48px; border-radius: 50%; border: 1px solid var(--border);" />
+              <div>
+                <strong id="userName" style="display: block; font-size: 1rem;">User Name</strong>
+                <span id="userEmail" style="font-size: 0.8rem; color: var(--text-muted);">email@domain.com</span>
+              </div>
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 12px; background-color: var(--surface-subtle); padding: 16px; border-radius: var(--radius); border: 1px solid var(--border);">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span style="font-size: 0.75rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted);">Static Site Deploy</span>
+                <span class="status-pill"><span class="dot dot-ok"></span> Live</span>
+              </div>
+              <div>
+                <span class="card-label">Service Name</span>
+                <strong class="mono" style="font-size: 0.95rem; color: var(--text-muted);">blt-invictos-freefire</strong>
+              </div>
+              <div>
+                <span class="card-label">Live Site URL</span>
+                <a href="https://blt-invictos-freefire.onrender.com" target="_blank" class="mono" style="font-size: 0.85rem; color: var(--text-muted); text-decoration: none; word-break: break-all; display: block;">https://blt-invictos-freefire.onrender.com ↗</a>
+              </div>
+            </div>
+
+            <div><span class="card-label" style="display:block;">Main API Key</span><code>nv_live_98a7f6d5c4b3a210</code></div>
+            <div><span class="card-label" style="display:block;">Current Plan</span><strong>Pro Monthly</strong></div>
+
+            <button class="btn-outline" id="googleLogoutBtn" style="color: var(--danger); border-color: rgba(239, 68, 68, 0.3); margin-top: 6px; width: fit-content;">Sign Out</button>
+          </div>
+        </div>
+
+        <div class="card" style="max-width: 640px; margin-top: 18px; display: flex; flex-direction: column; gap: 12px;">
+          <div>
+            <div class="card-label">Share Website</div>
+            <p style="font-size: 0.875rem; color: var(--text-muted); line-height: 1.5;">
+              Copy the website address and share it with your clients or contacts.
+            </p>
+          </div>
+          <div style="display: flex; gap: 10px; align-items: stretch; flex-wrap: wrap;">
+            <input
+              id="shareSiteUrl"
+              class="mono"
+              type="text"
+              value="https://blt-invictos-freefire.onrender.com"
+              readonly
+              style="flex: 1; min-width: 180px; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text-muted); font-size: 0.82rem;"
+            />
+            <button class="btn-primary" id="copySiteUrlBtn" type="button">
+              <span id="copySiteUrlLabel">Copy Website</span>
+            </button>
+          </div>
+          <span id="copySiteUrlStatus" style="font-size: 0.8rem; color: var(--text-muted);">
+            Tap “Copy Website” to send the link to your clipboard.
+          </span>
+        </div>
+      </section>
+
+      <!-- Seção: API Premium -->
+      <section id="sec-api-premium" class="section">
+        <div class="page-header">
+          <div>
+            <h1>Premium API & Balance Plans</h1>
+            <p class="subtitle">Purchase credit packages for advanced requests and on-demand overages.</p>
+          </div>
+        </div>
+
+        <div class="stats-grid">
+          <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
+            <div>
+              <div class="card-label">Starter Premium</div>
+              <div class="card-value">$10</div>
+              <span class="subtitle">Equals 50,000 extra requests</span>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); flex: 1;">Ideal for testing and validation phases with occasional traffic spikes.</p>
+            <button class="btn-primary" onclick="alert('Redirecting to Starter checkout ($10)...')">Add Balance</button>
+          </div>
+
+          <div class="card" style="border-color: var(--primary); display: flex; flex-direction: column; gap: 14px; box-shadow: 0 4px 14px rgba(79, 70, 229, 0.1);">
+            <div>
+              <span class="workspace-pill" style="margin-bottom: 8px; display: inline-block;">Most Popular</span>
+              <div class="card-label" style="color: var(--primary);">Pro Enterprise</div>
+              <div class="card-value">$30</div>
+              <span class="subtitle">Equals 200,000 extra requests</span>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); flex: 1;">Perfect for production applications with high demand and routing priority.</p>
+            <button class="btn-primary" onclick="alert('Redirecting to Pro checkout ($30)...')">Add Pro Balance</button>
+          </div>
+
+          <div class="card" style="display: flex; flex-direction: column; gap: 14px;">
+            <div>
+              <div class="card-label">Ultra Scale</div>
+              <div class="card-value">$90</div>
+              <span class="subtitle">Equals 750,000 extra requests</span>
+            </div>
+            <p style="font-size: 0.85rem; color: var(--text-muted); flex: 1;">For large-scale enterprises and platforms with constant, robust call volume.</p>
+            <button class="btn-primary" onclick="alert('Redirecting to Ultra checkout ($90)...')">Add Ultra Balance</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção: Gerar API Free -->
+      <section id="sec-gerar-api" class="section">
+        <div class="page-header">
+          <div>
+            <h1>Generate Free API</h1>
+            <p class="subtitle">Create free access keys for staging and testing environments.</p>
+          </div>
+        </div>
+        <div class="card" style="max-width: 520px; display: flex; flex-direction: column; gap: 14px;">
+          <p style="color: var(--text-muted); font-size: 0.875rem; line-height: 1.5;">The Free plan includes up to 1,000 monthly requests with no infrastructure costs.</p>
+          <button class="btn-primary" style="width: fit-content;" onclick="alert('Free API key generated successfully: nv_free_test_892abc')">Generate Free Key</button>
+        </div>
+      </section>
+
+      <!-- Seção: Testar API -->
+      <section id="sec-testar-api" class="section">
+        <div class="page-header">
+          <div>
+            <h1>Test API</h1>
+            <p class="subtitle">Copy your test key and run a live call to prove functionality.</p>
+          </div>
+        </div>
+
+        <div class="card" style="max-width: 640px; display: flex; flex-direction: column; gap: 16px;">
+          <div>
+            <div class="card-label">Available Test Key</div>
+            <div style="display: flex; gap: 10px; align-items: center; margin-top: 6px;">
+              <input id="testApiKeyInput" class="mono" type="text" value="nv_test_live_778899xyz" readonly style="flex: 1; padding: 10px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg); color: var(--text-muted); font-size: 0.85rem;" />
+              <button class="btn-primary" id="copyTestKeyBtn" type="button">Copy Key</button>
+            </div>
+            <span id="copyKeyStatus" style="font-size: 0.78rem; color: var(--text-muted); margin-top: 4px; display: block;"></span>
+          </div>
+
+          <div style="border-top: 1px solid var(--border); padding-top: 16px; display: flex; flex-direction: column; gap: 12px;">
+            <div class="card-label">Live Test Console</div>
+            <p style="font-size: 0.85rem; color: var(--text-muted);">Click the button below to send a simulated test request and check server response in real-time.</p>
+            
+            <button class="btn-primary" id="runTestRequestBtn" style="width: fit-content;">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              <span>Run Test Request</span>
+            </button>
+
+            <div id="testConsoleResult" class="mono" style="display: none; background: #0f172a; color: #38bdf8; padding: 14px; border-radius: var(--radius); font-size: 0.8rem; line-height: 1.5; overflow-x: auto; border: 1px solid #334155;">
+              <span>Connecting to server... Sending test token...</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Seção: Documentação -->
+      <section id="sec-docs" class="section">
+        <div class="page-header">
+          <div>
+            <h1>API Documentation & Endpoints</h1>
+            <p class="subtitle">Interactive documentation, technology stack guide, and project architecture overview.</p>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 20px; max-width: 860px;">
+          
+          <!-- Visão Geral de Arquitetura e Funcionamento -->
+          <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card-label" style="color: var(--primary);">Architecture & Project Guide</div>
+            <h3 style="font-size: 1.05rem; font-weight: 700;">Como funcionam os projetos por trás dos códigos</h3>
+            <div class="architecture-box">
+              <p style="margin-bottom: 8px;"><strong>1. O Front-End (`index.html`):</strong> É a interface do usuário (Dashboard). Responsável por renderizar o layout responsivo, gerenciar o tema (claro/escuro), capturar inputs de busca e exibir métricas em tempo real no navegador do cliente.</p>
+              <p style="margin-bottom: 8px;"><strong>2. O Back-End (Node.js & Python):</strong> O motor na nuvem que processa as regras de negócio, autentica chaves de API (`Bearer Token`), valida limites de consumo e conecta-se a gateways de pagamento e bancos de dados.</p>
+              <p><strong>3. Comunicação HTTP:</strong> Toda interação entre o painel (`index.html`) e os servidores é feita via requisições assíncronas (REST API), garantindo respostas em JSON com alta performance e baixa latência.</p>
+            </div>
+          </div>
+
+          <!-- Guia 1: index.html -->
+          <div class="doc-endpoint-card">
+            <div class="doc-endpoint-header">
+              <span class="method-badge method-info">FRONT-END</span>
+              <span class="mono">index.html (Dashboard & Interface)</span>
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: auto;">HTML5 / CSS3 / Vanilla JS</span>
+            </div>
+            <div class="doc-endpoint-body">
+              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
+                O arquivo <code>index.html</code> consolida toda a experiência visual da aplicação em um arquivo único altamente otimizado. Ele utiliza CSS moderno com variáveis nativas para suporte a temas e JavaScript puro para manipulação de eventos de clique, gavetas retráteis e renderização de tabelas.
+              </p>
+              <div class="code-snippet-box mono">&lt;!-- Exemplo de Estrutura Base no index.html --&gt;
+&lt;div class="layout"&gt;
+  &lt;main&gt;
+    &lt;h1&gt;Services & Monitoring&lt;/h1&gt;
+  &lt;/main&gt;
+  &lt;aside class="right-sidebar closed" id="rightSidebar"&gt;
+    &lt;!-- Menu Lateral Direito Retrátil --&gt;
+  &lt;/aside&gt;
+&lt;/div&gt;</div>
+            </div>
+          </div>
+
+          <!-- Guia 2: Node.js -->
+          <div class="doc-endpoint-card">
+            <div class="doc-endpoint-header">
+              <span class="method-badge method-post">BACK-END</span>
+              <span class="mono">Node.js (Express Gateway Server)</span>
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: auto;">JavaScript / TypeScript Server</span>
+            </div>
+            <div class="doc-endpoint-body">
+              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
+                Usado para gerenciar rotas assíncronas de alto tráfego, como o Gateway de Mensagens e Webhooks. Ideal para lidar com milhares de conexões simultâneas via eventos não bloqueantes (Event Loop).
+              </p>
+              <div class="code-snippet-box mono">// Exemplo de Servidor Node.js com Express
+const express = require('express');
+const app = express();
+app.use(express.json());
+
+app.post('/v1/messages', (req, res) => {
+  const { phone, message } = req.body;
+  res.json({ status: 'success', sentTo: phone, timestamp: Date.now() });
+});
+
+app.listen(3000, () => console.log('Node.js API running on port 3000'));</div>
+            </div>
+          </div>
+
+          <!-- Guia 3: Python -->
+          <div class="doc-endpoint-card">
+            <div class="doc-endpoint-header">
+              <span class="method-badge method-get">BACK-END</span>
+              <span class="mono">Python (FastAPI / Requests Integration)</span>
+              <span style="font-size: 0.8rem; color: var(--text-muted); margin-left: auto;">Data Processing & Microservices</span>
+            </div>
+            <div class="doc-endpoint-body">
+              <p style="font-size: 0.85rem; color: var(--text-muted); line-height: 1.5;">
+                Python é empregado em serviços de inteligência, validação robusta de dados e integrações analíticas. Abaixo está o exemplo padrão de como consumir os endpoints da NuvemAPI utilizando Python:
+              </p>
+              <div class="code-snippet-box mono">import requests
+
+url = "https://blt-invictos-freefire.onrender.com/v1/payments"
+headers = {"Authorization": "Bearer nv_live_98a7f6d5c4b3a210"}
+
+response = requests.get(url, headers=headers)
+print("Status Code:", response.status_code)
+print("Response Data:", response.json())</div>
+            </div>
+          </div>
+
+        </div>
+      </section>
+    </main>
+
+    <!-- Menu Lateral Direito (Gaveta) -->
+    <aside class="right-sidebar closed" id="rightSidebar" aria-label="Right sidebar menu">
+      <div class="sidebar-header-mobile">
+        <span class="sidebar-title" style="padding: 0;">Menu</span>
+        <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close menu">&times;</button>
+      </div>
+      <button class="nav-btn" data-target="sec-conexao-bots">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 0 1 7.54 16.6l-2.12-2.12A7 7 0 1 0 12 19v3a10 10 0 0 1 0-20z"/></svg>
+        <span>Conexão Bots</span>
+      </button>
+      <button class="nav-btn" data-target="sec-perfil">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        <span>Profile</span>
+      </button>
+      <button class="nav-btn" data-target="sec-api-premium">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+        <span>API Premium</span>
+      </button>
+      <button class="nav-btn active" data-target="sec-uso">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        <span>API Usage</span>
+      </button>
+      <button class="nav-btn" data-target="sec-gerar-api">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+        <span>Generate Free API</span>
+      </button>
+      <button class="nav-btn" data-target="sec-testar-api">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        <span>Test API</span>
+      </button>
+      <button class="nav-btn" data-target="sec-docs">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+        <span>API Docs</span>
+      </button>
+    </aside>
+  </div>
+
+  <!-- Chatbot Mine -->
+  <div id="mineChatContainer">
+    <button id="mineToggleBtn" aria-label="Open Mine assistant">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="m3 21 1.9-5.7a8.5 8.5 0 1 1 3.8 3.8z"/>
+      </svg>
+    </button>
+    
+    <div id="mineChatWindow">
+      <div class="mine-header">
+        <div class="mine-title">
+          <span class="mine-status-dot"></span>
+          Mine AI — NuvemAPI Assistant
+        </div>
+        <button class="mine-close-btn" id="mineCloseBtn">&times;</button>
+      </div>
+      
+      <div class="mine-messages" id="mineMessages">
+        <div class="mine-msg bot" id="botWelcomeMsg">Hello! I'm Mine, your virtual assistant. Choose one of the questions below or type your query:</div>
+      </div>
+
+      <div class="mine-quick-replies" id="quickRepliesContainer">
+        <button class="quick-chip" onclick="sendQuickReply('What are the plans and pricing?')">💡 Plans & Pricing</button>
+        <button class="quick-chip" onclick="sendQuickReply('How to test my API key?')">🔑 Test API Key</button>
+        <button class="quick-chip" onclick="sendQuickReply('Where is the API documentation?')">📖 API Documentation</button>
+        <button class="quick-chip" onclick="sendQuickReply('How does 24/7 support work?')">🛠️ 24/7 Support</button>
+      </div>
+
+      <div class="mine-input-area">
+        <input type="text" id="mineInput" placeholder="Type your question..." />
+        <button class="mine-send-btn" id="mineSendBtn">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Script de Inicialização do Firebase & Lógica de Autenticação -->
+  <script>
+    // Configuração Oficial do Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyDzJUZ5UxZvcdDOL2XLBKxac7pQzrdSp2k",
+      authDomain: "dashboard-cloud-nuvem-api.firebaseapp.com",
+      projectId: "dashboard-cloud-nuvem-api",
+      storageBucket: "dashboard-cloud-nuvem-api.firebasestorage.app",
+      messagingSenderId: "81441490706",
+      appId: "1:81441490706:web:01207af1674506351455cb",
+      measurementId: "G-NQJ9PPGY6M"
+    };
+
+    // Inicializar Firebase
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+
+    const sidebarToggleBtn = document.getElementById("sidebarToggleBtn");
+    const rightSidebar = document.getElementById("rightSidebar");
+    const sidebarCloseBtn = document.getElementById("sidebarCloseBtn");
+    const sidebarOverlay = document.getElementById("sidebarOverlay");
+
+    function openSidebar() {
+      rightSidebar.classList.remove("closed");
+      sidebarOverlay.classList.add("active");
+    }
+
+    function closeSidebar() {
+      rightSidebar.classList.add("closed");
+      sidebarOverlay.classList.remove("active");
+    }
+
+    sidebarToggleBtn.addEventListener("click", () => {
+      if (rightSidebar.classList.contains("closed")) {
+        openSidebar();
+      } else {
+        closeSidebar();
+      }
+    });
+
+    sidebarCloseBtn.addEventListener("click", closeSidebar);
+    sidebarOverlay.addEventListener("click", closeSidebar);
+
+    const themeToggleBtn = document.getElementById("themeToggleBtn");
+    const themeIcon = document.getElementById("themeIcon");
+
+    themeToggleBtn.addEventListener("click", () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        themeIcon.innerHTML = '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>';
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        themeIcon.innerHTML = '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>';
+      }
+    });
+
+    window.switchCodeTab = function(btn, tabId) {
+      const parentCard = btn.closest('.doc-endpoint-body');
+      parentCard.querySelectorAll('.code-tab').forEach(t => t.classList.remove('active'));
+      parentCard.querySelectorAll('.code-snippet-box').forEach(b => b.style.display = 'none');
+      
+      btn.classList.add('active');
+      document.getElementById(tabId).style.display = 'block';
+    };
+  </script>
+
+  <!-- Lógica da Seção Conexão Bots & Firebase Auth Real -->
+  <script>
+    let clientBots = [
+      { id: 1, platform: "Discord", name: "CyberMusic Bot", token: "MTExOTg3...xyz", status: "Online", uptime: "99.9% (24h)" },
+      { id: 2, platform: "Telegram", name: "StoreNotifierBot", token: "628190...abc", status: "Online", uptime: "100% (24h)" }
+    ];
+
+    const botAuthRequiredCard = document.getElementById("botAuthRequiredCard");
+    const botDashboardPanel = document.getElementById("botDashboardPanel");
+    const botGoogleLoginBtn = document.getElementById("botGoogleLoginBtn");
+    const googleLoginBtn = document.getElementById("googleLoginBtn");
+    const botLogoutBtn = document.getElementById("botLogoutBtn");
+    const googleLogoutBtn = document.getElementById("googleLogoutBtn");
+    
+    const botUserName = document.getElementById("botUserName");
+    const botUserEmail = document.getElementById("botUserEmail");
+    const botUserAvatar = document.getElementById("botUserAvatar");
+    const userName = document.getElementById("userName");
+    const userEmail = document.getElementById("userEmail");
+    const userAvatar = document.getElementById("userAvatar");
+    const loggedOutView = document.getElementById("loggedOutView");
+    const loggedInView = document.getElementById("loggedInView");
+
+    const botTableBody = document.getElementById("botTableBody");
+    const addBotServiceBtn = document.getElementById("addBotServiceBtn");
+    const newBotPlatform = document.getElementById("newBotPlatform");
+    const newBotName = document.getElementById("newBotName");
+    const newBotToken = document.getElementById("newBotToken");
+
+    // Monitorar Estado de Autenticação do Firebase em Tempo Real
+    auth.onAuthStateChanged((user) => {
+      if (user) {
+        // Usuário logado
+        const userData = {
+          name: user.displayName || "Usuário Firebase",
+          email: user.email || "email@domain.com",
+          avatar: user.photoURL || "https://api.dicebear.com/7.x/bottts/svg?seed=" + user.uid
+        };
+
+        // Atualizar visual da Seção Bots
+        botAuthRequiredCard.style.display = "none";
+        botDashboardPanel.style.display = "flex";
+        botUserName.textContent = userData.name;
+        botUserEmail.textContent = userData.email;
+        botUserAvatar.src = userData.avatar;
+        renderBotTable();
+
+        // Atualizar visual da Seção Perfil
+        if (loggedOutView) loggedOutView.style.display = "none";
+        if (loggedInView) loggedInView.style.display = "flex";
+        if (userName) userName.textContent = userData.name;
+        if (userEmail) userEmail.textContent = userData.email;
+        if (userAvatar) userAvatar.src = userData.avatar;
+
+      } else {
+        // Usuário deslogado
+        botAuthRequiredCard.style.display = "flex";
+        botDashboardPanel.style.display = "none";
+
+        if (loggedOutView) loggedOutView.style.display = "flex";
+        if (loggedInView) loggedInView.style.display = "none";
+      }
+    });
+
+    // Função de Login com Google (Popup do Firebase)
+    function handleFirebaseGoogleLogin() {
+      const provider = new firebase.auth.GoogleAuthProvider();
+      auth.signInWithPopup(provider)
+        .then((result) => {
+          alert("Login com Google realizado com sucesso!");
+        })
+        .catch((error) => {
+          console.error("Erro no login Firebase:", error);
+          alert("Erro ao autenticar com Google: " + error.message);
+        });
+    }
+
+    if (botGoogleLoginBtn) botGoogleLoginBtn.addEventListener("click", handleFirebaseGoogleLogin);
+    if (googleLoginBtn) googleLoginBtn.addEventListener("click", handleFirebaseGoogleLogin);
+
+    // Função de Logout do Firebase
+    function handleFirebaseLogout() {
+      auth.signOut().then(() => {
+        alert("Sessão encerrada com sucesso.");
+      }).catch((error) => {
+        console.error("Erro ao sair:", error);
+      });
+    }
+
+    if (botLogoutBtn) botLogoutBtn.addEventListener("click", handleFirebaseLogout);
+    if (googleLogoutBtn) googleLogoutBtn.addEventListener("click", handleFirebaseLogout);
+
+    function renderBotTable() {
+      if (clientBots.length === 0) {
+        botTableBody.innerHTML = `<tr class="empty-row"><td colspan="5">Nenhum bot conectado no momento. Adicione um token acima.</td></tr>`;
+        return;
+      }
+
+      botTableBody.innerHTML = clientBots.map(bot => {
+        const isOnline = bot.status === "Online";
+        return `
+          <tr>
+            <td>
+              <span class="service-name">${bot.name}</span>
+              <span class="service-endpoint mono">${bot.platform}</span>
+            </td>
+            <td>
+              <span class="status-pill">
+                <span class="dot ${isOnline ? 'dot-ok' : 'dot-danger'}"></span>
+                ${bot.status}
+              </span>
+            </td>
+            <td class="mono">${bot.uptime}</td>
+            <td class="mono"><code>${bot.token}</code></td>
+            <td style="text-align: right; display: flex; gap: 6px; justify-content: flex-end; align-items: center;">
+              ${isOnline 
+                ? `<button class="btn-outline" onclick="toggleBotStatus(${bot.id})">Desconectar</button>` 
+                : `<button class="btn-primary" onclick="toggleBotStatus(${bot.id})" style="padding: 7px 12px; font-size: 0.8rem;">Conectar</button>`
+              }
+              <button class="btn-danger-outline" onclick="deleteBotService(${bot.id})">Deletar</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    window.toggleBotStatus = function(id) {
+      const target = clientBots.find(b => b.id === id);
+      if (target) {
+        target.status = target.status === "Online" ? "Offline" : "Online";
+        target.uptime = target.status === "Online" ? "99.8% (24h)" : "0% (Desconectado)";
+        renderBotTable();
+      }
+    };
+
+    window.deleteBotService = function(id) {
+      if (confirm("Tem certeza que deseja deletar este serviço de bot do servidor?")) {
+        clientBots = clientBots.filter(b => b.id !== id);
+        renderBotTable();
+      }
+    };
+
+    if (addBotServiceBtn) {
+      addBotServiceBtn.addEventListener("click", () => {
+        const platform = newBotPlatform.value;
+        const name = newBotName.value.trim();
+        const token = newBotToken.value.trim();
+
+        if (!name || !token) {
+          alert("Por favor, preencha o nome do bot e informe o token de acesso.");
+          return;
+        }
+
+        const maskedToken = token.substring(0, 6) + "..." + token.slice(-4);
+        const newBot = {
+          id: Date.now(),
+          platform: platform,
+          name: name,
+          token: maskedToken,
+          status: "Online",
+          uptime: "100% (Novo)"
+        };
+
+        clientBots.push(newBot);
+        newBotName.value = "";
+        newBotToken.value = "";
+        renderBotTable();
+        alert(`Servidor conectado com sucesso para o bot ${name} (${platform})! Rodando 24h.`);
+      });
+    }
+  </script>
+
+  <script>
+    window.addEventListener("load", () => {
+      const splash = document.getElementById("splashScreen");
+      const progressFill = document.getElementById("splashProgressFill");
+      const duration = 15000;
+      const intervalTime = 100;
+      let elapsed = 0;
+
+      const timer = setInterval(() => {
+        elapsed += intervalTime;
+        let progress = Math.min((elapsed / duration) * 100, 100);
+        progressFill.style.width = `${progress}%`;
+        if (elapsed >= duration) {
+          clearInterval(timer);
+          splash.classList.add("fade-out");
+        }
+      }, intervalTime);
+    });
+  </script>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const copyKeyBtn = document.getElementById("copyTestKeyBtn");
+      const testApiKeyInput = document.getElementById("testApiKeyInput");
+      const copyKeyStatus = document.getElementById("copyKeyStatus");
+
+      if (copyKeyBtn && testApiKeyInput) {
+        copyKeyBtn.addEventListener("click", () => {
+          testApiKeyInput.focus();
+          testApiKeyInput.select();
+          try {
+            document.execCommand('copy');
+            copyKeyStatus.textContent = "Key copied successfully!";
+            copyKeyStatus.style.color = "var(--success)";
+          } catch (e) {
+            copyKeyStatus.textContent = "Key selected.";
+            copyKeyStatus.style.color = "var(--warning)";
+          }
+        });
+      }
+
+      const runTestRequestBtn = document.getElementById("runTestRequestBtn");
+      const testConsoleResult = document.getElementById("testConsoleResult");
+
+      if (runTestRequestBtn && testConsoleResult) {
+        runTestRequestBtn.addEventListener("click", () => {
+          testConsoleResult.style.display = "block";
+          testConsoleResult.style.color = "#fbbf24";
+          testConsoleResult.textContent = "Connecting to server...";
+          setTimeout(() => {
+            testConsoleResult.style.color = "#38bdf8";
+            testConsoleResult.innerHTML = `{
+  "status": "success",
+  "code": 200,
+  "message": "API responding perfectly!",
+  "latency": "42ms"
+}`;
+          }, 1200);
+        });
+      }
+    });
+  </script>
+
+  <script>
+    (() => {
+      const copyButton = document.getElementById("copySiteUrlBtn");
+      const urlInput = document.getElementById("shareSiteUrl");
+      const label = document.getElementById("copySiteUrlLabel");
+      const status = document.getElementById("copySiteUrlStatus");
+
+      if (!copyButton || !urlInput) return;
+
+      copyButton.addEventListener("click", () => {
+        urlInput.focus();
+        urlInput.select();
+        try {
+          document.execCommand('copy');
+          label.textContent = "Copied!";
+          status.style.color = "var(--success)";
+        } catch (e) {
+          label.textContent = "Selected";
+        }
+        setTimeout(() => {
+          label.textContent = "Copy Website";
+          status.style.color = "var(--text-muted)";
+        }, 3500);
+      });
+    })();
+  </script>
+
+  <script>
+    const mineToggleBtn = document.getElementById("mineToggleBtn");
+    const mineChatWindow = document.getElementById("mineChatWindow");
+    const mineCloseBtn = document.getElementById("mineCloseBtn");
+    const mineMessages = document.getElementById("mineMessages");
+    const mineInput = document.getElementById("mineInput");
+    const mineSendBtn = document.getElementById("mineSendBtn");
+
+    mineToggleBtn.addEventListener("click", () => {
+      const isOpen = mineChatWindow.style.display === "flex";
+      mineChatWindow.style.display = isOpen ? "none" : "flex";
+      if (!isOpen) mineInput.focus();
+    });
+
+    mineCloseBtn.addEventListener("click", () => { mineChatWindow.style.display = "none"; });
+
+    function processMessage(text) {
+      const userDiv = document.createElement("div");
+      userDiv.className = "mine-msg user";
+      userDiv.textContent = text;
+      mineMessages.appendChild(userDiv);
+      mineMessages.scrollTop = mineMessages.scrollHeight;
+
+      const typingDiv = document.createElement("div");
+      typingDiv.className = "mine-typing";
+      typingDiv.id = "activeTyping";
+      typingDiv.innerHTML = '<span></span><span></span><span></span>';
+      mineMessages.appendChild(typingDiv);
+      mineMessages.scrollTop = mineMessages.scrollHeight;
+
+      setTimeout(() => {
+        const typingElement = document.getElementById("activeTyping");
+        if (typingElement) typingElement.remove();
+
+        const botDiv = document.createElement("div");
+        botDiv.className = "mine-msg bot";
+        const lower = text.toLowerCase();
+
+        if (lower.includes("documentation") || lower.includes("docs")) {
+          botDiv.textContent = "The interactive API documentation is available under the 'API Docs' tab in the sidebar.";
+        } else {
+          botDiv.textContent = "Checking information... Can I help you with anything else?";
+        }
+        mineMessages.appendChild(botDiv);
+        mineMessages.scrollTop = mineMessages.scrollHeight;
+      }, 10000);
+    }
+
+    function handleMineSend() {
+      const text = mineInput.value.trim();
+      if (!text) return;
+      mineInput.value = "";
+      processMessage(text);
+    }
+
+    window.sendQuickReply = function(q) { processMessage(q); };
+    mineSendBtn.addEventListener("click", handleMineSend);
+    mineInput.addEventListener("keypress", (e) => { if (e.key === "Enter") handleMineSend(); });
+  </script>
+
+  <script>
+    const apis = [
+      { id: 1, name: "Payments API", endpoint: "/v1/payments", used: 28400, limit: 40000 },
+      { id: 2, name: "Address & CEP API", endpoint: "/v1/address", used: 19500, limit: 30000 },
+      { id: 3, name: "WhatsApp Gateway API", endpoint: "/v1/messages", used: 11200, limit: 15000 },
+      { id: 4, name: "Invoices API", endpoint: "/v1/invoices", used: 5100, limit: 15000 }
+    ];
+
+    const tbody = document.getElementById("apiTableBody");
+    const searchInput = document.getElementById("apiSearch");
+    const totalUsedEl = document.getElementById("totalUsed");
+    const usagePercentText = document.getElementById("usagePercentText");
+    const mainProgress = document.getElementById("mainProgress");
+    const errorBanner = document.getElementById("errorBanner");
+
+    let searchTimeout = null;
+
+    function updateTotals() {
+      const totalUsed = apis.reduce((acc, item) => acc + item.used, 0);
+      const totalLimit = 100000;
+      const pct = Math.min((totalUsed / totalLimit) * 100, 100).toFixed(1);
+      totalUsedEl.textContent = totalUsed.toLocaleString("en-US");
+      usagePercentText.textContent = `${pct}%`;
+      mainProgress.style.width = `${pct}%`;
+
+      if (totalUsed >= totalLimit) {
+        errorBanner.style.display = "flex";
+        mainProgress.style.backgroundColor = "var(--danger)";
+      } else {
+        errorBanner.style.display = "none";
+        mainProgress.style.backgroundColor = "var(--primary)";
+      }
+    }
+
+    function renderApis(filter = "") {
+      const term = filter.trim().toLowerCase();
+      const filtered = apis.filter(api => api.name.toLowerCase().includes(term));
+
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr class="empty-row"><td colspan="4">No API or service found (${filter})</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(api => {
+        const pct = Math.min((api.used / api.limit) * 100, 100).toFixed(0);
+        const isExpired = api.used >= api.limit;
+        return `
+          <tr>
+            <td>
+              <span class="service-name">${api.name}</span>
+              <span class="service-endpoint mono">${api.endpoint}</span>
+            </td>
+            <td>
+              <span class="status-pill">
+                <span class="dot ${isExpired ? "dot-danger" : "dot-ok"}"></span>
+                ${isExpired ? "Expired (100%)" : "Live (" + pct + "%)"}
+              </span>
+            </td>
+            <td class="mono">${api.used.toLocaleString("en-US")} / ${api.limit.toLocaleString("en-US")}</td>
+            <td style="text-align: right;">
+              <button class="btn-outline" onclick="simulateRequest(${api.id})">+500 reqs</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    searchInput.addEventListener("input", (e) => {
+      switchSection("sec-uso");
+      const tags = e.target.value;
+      if (!tags.trim()) { clearTimeout(searchTimeout); renderApis(""); return; }
+      tbody.innerHTML = `<tr class="empty-row"><td colspan="4" style="color: var(--primary); font-weight: 600;">Checking service...</td></tr>`;
+      clearTimeout(searchTimeout);
+      searchTimeout = setTimeout(() => renderApis(tags), 5000);
+    });
+
+    window.simulateRequest = function(id) {
+      const target = apis.find(a => a.id === id);
+      if (target && target.used < target.limit) {
+        target.used = Math.min(target.used + 500, target.limit);
+        updateTotals();
+        renderApis(searchInput.value);
+      } else {
+        alert("Error: Invalid API key or expired credits!");
+      }
+    };
+
+    const navButtons = document.querySelectorAll(".nav-btn");
+    const sections = document.querySelectorAll(".section");
+
+    function switchSection(targetId) {
+      sections.forEach(sec => sec.classList.toggle("active", sec.id === targetId));
+      navButtons.forEach(btn => btn.classList.toggle("active", btn.dataset.target === targetId));
+    }
+
+    navButtons.forEach(btn => {
+      btn.addEventListener("click", () => {
+        switchSection(btn.dataset.target);
+        closeSidebar();
+      });
+    });
+
+    updateTotals();
+    renderApis();
+  </script>
+</body>
+</html>
